@@ -1,15 +1,15 @@
 /* A small printf for both processors (neither has a C library): gp5_log uses it, a firmware may too.
  *   %d %i %u %x %X %c %s %%, %f with an optional precision (%.2f; default 6; floats only as far as +-2e9),
- *   width, zero padding and left alignment (%5d, %08x, %-8s), the l modifier (%lu, ignored: int and long are both 32 bits here).
+ *   width, zero padding and left alignment (%5d, %08x, %-8s), the l modifier for long integers (%ld, %lu, %lx).
  * Writes at most max - 1 characters and a NUL; returns the length written. Header-only. */
 #ifndef GP5_FMT_H
 #define GP5_FMT_H
 #include <stdarg.h>
 #include <stdint.h>
 
-static unsigned gp5__put_u(char *o, unsigned n, unsigned max, uint32_t v, unsigned base, int upper, unsigned width, char pad, int neg)
+static unsigned gp5__put_u(char *o, unsigned n, unsigned max, unsigned long v, unsigned base, int upper, unsigned width, char pad, int neg)
 {
-    char t[12];
+    char t[3 * sizeof v];
     unsigned k = 0;
     const char *dig = upper ? "0123456789ABCDEF" : "0123456789abcdef";
     do { t[k++] = dig[v % base]; v /= base; } while (v);
@@ -30,22 +30,30 @@ static __attribute__((unused)) unsigned gp5_vfmt(char *o, unsigned max, const ch
     for (; *f && n + 1 < max; f++) {
         unsigned width = 0, prec = 6, start;
         char pad = ' ';
-        int left = 0;
+        int left = 0, long_arg;
         if (*f != '%') { o[n++] = *f; continue; }
         f++;
         if (*f == '-') { left = 1; f++; }
         if (*f == '0') { pad = left ? ' ' : '0'; f++; }
         while (*f >= '0' && *f <= '9') width = width * 10u + (unsigned)(*f++ - '0');
         if (*f == '.') { f++; prec = 0; while (*f >= '0' && *f <= '9') prec = prec * 10u + (unsigned)(*f++ - '0'); if (prec > 6) prec = 6; }
-        while (*f == 'l') f++;
+        long_arg = *f == 'l';
+        if (long_arg) f++;
         start = n;
         unsigned lw = left ? width : 0u;              /* left-aligned: fill after the value instead */
         if (left) width = 0;
         switch (*f) {
-        case 'd': case 'i': { int32_t v = va_arg(ap, int32_t); n = gp5__put_u(o, n, max, v < 0 ? 0u - (uint32_t)v : (uint32_t)v, 10, 0, width, pad, v < 0); break; }
-        case 'u': n = gp5__put_u(o, n, max, va_arg(ap, uint32_t), 10, 0, width, pad, 0); break;
-        case 'x': n = gp5__put_u(o, n, max, va_arg(ap, uint32_t), 16, 0, width, pad, 0); break;
-        case 'X': n = gp5__put_u(o, n, max, va_arg(ap, uint32_t), 16, 1, width, pad, 0); break;
+        case 'd': case 'i': {
+            long v = long_arg ? va_arg(ap, long) : va_arg(ap, int);
+            unsigned long magnitude = v < 0 ? 0ul - (unsigned long)v : (unsigned long)v;
+            n = gp5__put_u(o, n, max, magnitude, 10, 0, width, pad, v < 0);
+            break;
+        }
+        case 'u': case 'x': case 'X': {
+            unsigned long v = long_arg ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int);
+            n = gp5__put_u(o, n, max, v, *f == 'u' ? 10 : 16, *f == 'X', width, pad, 0);
+            break;
+        }
         case 'c': o[n++] = (char)va_arg(ap, int); break;
         case 's': { const char *s = va_arg(ap, const char *); if (!s) s = "(null)"; while (*s && n + 1 < max) o[n++] = *s++; break; }
         case 'f': {
