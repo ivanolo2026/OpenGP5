@@ -256,6 +256,15 @@ static void usb_audio_block(int32_t *bl, int32_t *br) {
 #endif
     {
         int32_t g0 = usb_direct_g, d = (usb_direct_off ? 0 : 65536) - g0;
+        if (g0 == 0 && d == 0) {
+            /* The direct monitor has faded out, so USB playback is the whole mix. */
+            for (int i = 0; i < 64; i++) {
+                uint32_t w = play[i];
+                bl[i] = (int32_t)(w << 16);
+                br[i] = (int32_t)(w & 0xFFFF0000u);
+            }
+            return;
+        }
         if (g0 != 65536 || d) {
             for (int i = 0; i < 64; i++) {
                 int32_t gi = g0 + (d * (i + 1)) / 64;
