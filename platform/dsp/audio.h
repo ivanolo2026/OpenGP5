@@ -236,6 +236,8 @@ static void spi1_block(void) {
 #endif
 
 #if defined(GP5_USB_AUDIO) && defined(AUDIO_SPI1) && defined(GP5_FIRMWARE)
+#include <arm_acle.h>
+
 /* USB audio (OpenGP5 1.0): the platform's 64 words of the link, one stereo 16-bit frame each (left in the low half),
  * as on the USB wire. Recording (unless the firmware records on the control processor): the firmware's finished
  * output, before the computer's playback is mixed in (no echo in a recording) and before the output level (the
@@ -265,9 +267,8 @@ static void usb_audio_block(int32_t *bl, int32_t *br) {
     }
     for (int i = 0; i < 64; i++) {
         uint32_t w = play[i];
-        int64_t l = (int64_t)bl[i] + (int64_t)(int32_t)(w << 16), r = (int64_t)br[i] + (int64_t)(int32_t)(w & 0xFFFF0000u);
-        bl[i] = l > 0x7FFFFFFF ? 0x7FFFFFFF : l < -0x7FFFFFFF - 1 ? -0x7FFFFFFF - 1 : (int32_t)l;
-        br[i] = r > 0x7FFFFFFF ? 0x7FFFFFFF : r < -0x7FFFFFFF - 1 ? -0x7FFFFFFF - 1 : (int32_t)r;
+        bl[i] = __qadd(bl[i], (int32_t)(w << 16));
+        br[i] = __qadd(br[i], (int32_t)(w & 0xFFFF0000u));
     }
 }
 #endif
