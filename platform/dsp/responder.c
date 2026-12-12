@@ -34,6 +34,9 @@
  *   0x20006C00: 512-byte receive buffer.
  */
 #include <stdint.h>
+#ifdef GP5_HAS_PARAMS
+#include "gp5_param_wire.h"
+#endif
 
 #define GP5_PLATFORM_VERSION 0x00010000u   /* 1.0: answered to the version query (the screen shows V00010000) */
 #define REG(a) (*(volatile uint32_t *)(a))
@@ -240,16 +243,29 @@ CMD_RAM static void handle(const uint8_t *p, uint32_t n) {
 #endif
 #if defined(GP5_FIRMWARE) && defined(AUDIO_LEVEL)
 #ifdef GP5_HAS_PARAMS
-    if (cmd == 0x7F10 && n >= 12) {                              /* a parameter (1.0): [id u32][value u32] */
+    static uint32_t last_param_sequence;
+    if (cmd == GP5_PARAM_WIRE_CMD && n == GP5_PARAM_WIRE_PROBE && p[2] == n && p[3] == 0) {
+        last_param_sequence = 0;                                /* the control processor may have restarted */
+        send_frame(p, n);
+        return;
+    }
+    const int tracked = cmd == GP5_PARAM_WIRE_CMD && n == GP5_PARAM_WIRE_SET && p[2] == n && p[3] == 0;
+    if (tracked || (cmd == 0x7F10 && n >= 12)) {                  /* a parameter: [id u32][value u32] */
         uint32_t id = get32(p + 4);
-        if (id < GP5_NPARAMS) {
+        uint32_t sequence = tracked ? get32(p + 12) : 0;
+        if (id < GP5_NPARAMS && (!tracked || sequence != last_param_sequence)) {
             const gp5_param_desc_t *d = &gp5_param_table[id];
             int32_t v = (int32_t)get32(p + 8);
             v = v < d->min ? d->min : v > d->max ? d->max : v;
             gp5_param_values[id] = v;
             fw_param(id, v);
         }
-        send_ack();
+        if (tracked) {
+            const uint8_t reply[] = { (uint8_t)GP5_PARAM_WIRE_CMD, GP5_PARAM_WIRE_CMD >> 8, GP5_PARAM_WIRE_ACK, 0,
+                                      p[12], p[13], p[14], p[15] };
+            last_param_sequence = sequence;                      /* a retry repeats the reply, not the callback */
+            send_frame(reply, sizeof reply);
+        } else send_ack();
         return;
     }
 #endif

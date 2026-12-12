@@ -18,6 +18,7 @@ run "tuner (pitch, 48 kHz)"          sh -c "$CC -DGP5_SAMPLE_RATE=48000u -I plat
 run "log"                             sh -c "$CC -I platform/nds32/test/include -I platform/nds32 -I platform/dsp platform/nds32/test/log_test.c -o $T/log && $T/log"
 run "printf (gp5_fmt)"                sh -c "$CC -I platform/dsp platform/dsp/test/fmt_test.c -o $T/fmt && $T/fmt"
 run "parameters and presets"          platform/nds32/test/params_test.sh
+run "DSP parameter acknowledgements"  sh -c "$CC -DGP5_HAS_PARAMS -I platform/nds32 -I platform/dsp platform/nds32/test/param_tx_test.c platform/nds32/gp5_param_tx.c -o $T/param_tx && $T/param_tx"
 run "UI kit"                          platform/nds32/test/ui_test.sh
 run "USB audio (clocks, resampler)"   platform/nds32/test/usb_audio_test.sh
 run "manifest"                        python3 tools/test_manifest.py

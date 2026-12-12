@@ -184,6 +184,7 @@ Commands the platform uses:
 | `0x7F06` | control | USB audio (1.0): `[cmd][12][off u32][0 u32]` → ACK. 1 = leave the firmware's sound out of the outputs (the computer's playback stays); glides over a block |
 | `0x7F08` | control | read DSP flash (1.2): `[cmd][12][addr u32][count u32]` → `[cmd][4+count][bytes]`; count 1 … 88, addresses `0x4000` … `0x1FFFFF`. Read only. Out of range: `[cmd][4]` |
 | `0x7F09` | control | DSP flash sector map (1.2): `[cmd][12][addr u32][sectors u32]` → `[cmd][4+sectors][1 per 4 KB sector that isn't all FF]`; addr on a 4 KB boundary, 1 … 88 sectors |
+| `0x7F0F` | control | internal settings link. `[cmd][4]` probes support and is echoed. `[cmd][16][id u32][value u32][sequence u32]` → `[cmd][8][sequence u32]`. The control processor retries a lost reply with the same sequence. The DSP answers a retry without applying the setting again. |
 | `0x7F10` | control | a parameter (1.0): `[cmd][12][id u32][value u32]` → ACK; the DSP keeps it and calls `fw_param()` |
 | `0x4F10` | DSP | a log line (1.0, `gp5_log`): `[cmd][len][text]`, not answered; the control chip adds it to its log as `dsp: …` |
 | `0x7F11` … `0x7FFF` | control | the firmware's own commands, handed to `fw_command()` (`platform/dsp/gp5_dsp.h`; from `0x7F10` for a firmware without parameters) |

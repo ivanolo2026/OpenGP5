@@ -32,6 +32,12 @@ void gp5_log_dsp(const uint8_t *text, unsigned len);       /* gp5_log.c */
 #include "start/irq.h"
 #include "hal/uart0.h"
 #include "dsp_link.h"
+#ifdef GP5_HAS_PARAMS
+#include "gp5_param_wire.h"
+static uint32_t param_expected, param_ack;
+void dsp_link_param_expect(uint32_t sequence) { param_expected = sequence; param_ack = 0; }
+uint32_t dsp_link_param_ack(void) { return param_ack; }
+#endif
 
 volatile uint32_t dsp_tx_frames, dsp_rx_bytes, dsp_rx_frames;
 volatile uint32_t dsp_rx_errs, dsp_rx_lost, dsp_irq_off;
@@ -161,6 +167,14 @@ static void frame_in(const uint8_t *pl, unsigned n)
     unsigned i;
 
     dsp_rx_frames++;
+#ifdef GP5_HAS_PARAMS
+    /* A parameter reply can arrive during a synchronous query on this link. */
+    if (cmd == GP5_PARAM_WIRE_CMD && n == GP5_PARAM_WIRE_ACK && pl[2] == n && pl[3] == 0) {
+        uint32_t sequence = (uint32_t)pl[4] | ((uint32_t)pl[5] << 8) | ((uint32_t)pl[6] << 16) | ((uint32_t)pl[7] << 24);
+        if (sequence == param_expected) param_ack = sequence;
+        return;
+    }
+#endif
     if (want_active && !want_len && cmd == want_cmd) {
         want_len = n > want_max ? want_max : n;
         for (i = 0; i < want_len; i++) want_buf[i] = pl[i];

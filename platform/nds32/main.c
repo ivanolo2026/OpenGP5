@@ -41,6 +41,7 @@ int gp5_link_running(void);
 #include "gp5_params.h"
 #include "gp5_tuner.h"
 #ifdef GP5_HAS_PARAMS                                         /* gp5_params.c: the firmware's parameters (1.0) */
+#include "gp5_param_tx.h"
 void gp5_params_init(void); void gp5_params_poll(void); int gp5_params_take(uint32_t *id, uint32_t *value);
 void gp5_params_dsp_restart(void); uint32_t gp5_params_dsp_mask(void); int gp5_params_set_outside(unsigned id, int32_t value);
 int gp5_params_store_changed(uint32_t id);
@@ -844,17 +845,25 @@ static void monitor(void)
                 gp5_log("DSP ready, version %08lx", (unsigned long)dsp_ver);
 #ifdef GP5_HAS_PARAMS
                 gp5_params_dsp_restart();
+                gp5_param_tx_init();
 #endif
                 fw_dsp_ready();
                 audio_wait = gp5_ms() + AUDIO_WAIT_MS;
             }
         }
-        /* effect settings to the DSP: one per pass (each waits for its ACK), then at most one every 20 ms; while the
-         * sound is muted at start-up, back to back */
+        /* Send one setting at a time. Parameter replies can arrive between passes. Once sound is on,
+         * wait 20 ms after each reply before sending the next setting. */
         if (dsp_ctl_step == DSP_CTL_DONE && (!audio_on || (int32_t)(gp5_ms() - fx_next) >= 0)) {
             uint32_t id, val;
+            int pending = 0;
 #ifdef GP5_HAS_PARAMS
-            if (gp5_params_take(&id, &val) || fw_take(&id, &val)) {
+            enum gp5_param_tx_state tx = gp5_param_tx_poll(&id);
+            if (tx == GP5_PARAM_TX_ACKED) {
+                if (id < 32) fx_startup_acked |= 1u << id;
+                fx_next = gp5_ms() + 20;
+            }
+            pending = tx == GP5_PARAM_TX_WAITING || tx == GP5_PARAM_TX_ACKED;
+            if (!pending && ((tx == GP5_PARAM_TX_LEGACY && gp5_params_take(&id, &val)) || fw_take(&id, &val))) {
 #else
             if (fw_take(&id, &val)) {
 #endif
@@ -864,7 +873,7 @@ static void monitor(void)
                 dsp_link_raw(pl, sizeof pl, rep, sizeof rep, 100, &st);
                 if (st == 0x14 && id < 32) fx_startup_acked |= 1u << id;
                 fx_next = gp5_ms() + 20;
-            } else if (!audio_on) {
+            } else if (!pending && !audio_on) {
                 audio_on = 1;                            /* every start-up setting is with the DSP: sound on */
                 if (gp5_link_running()) gp5_log("sound on (audio link: %u exchanges, %u lost)", (unsigned)gp5_link_blocks, (unsigned)gp5_link_lost);
                 else gp5_log("sound on");

@@ -16,6 +16,10 @@ void dsp_link_init(void);
 void dsp_link_poll(void);
 void dsp_link_rx_reset(void);              /* clear the receiver's error state (after flash writes) */
 extern volatile uint32_t dsp_rx_resets;
+#ifdef GP5_HAS_PARAMS
+void dsp_link_param_expect(uint32_t sequence);  /* start waiting for a new parameter sequence */
+uint32_t dsp_link_param_ack(void);              /* matching reply sequence, or 0 while waiting */
+#endif
 
 /* Send one command frame without waiting for anything. Returns 0 if nargs is too large. */
 int dsp_link_send(uint16_t cmd, const uint8_t *args, unsigned nargs);
