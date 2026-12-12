@@ -36,17 +36,22 @@ static float reduce(float x)
     return (x - k * 6.28125f) - k * 1.93530717958e-3f;
 }
 
-float sinf(float x)
+static inline float sin_reduced(float x)
 {
-    x = reduce(x);
     if (x > 1.57079633f) x = 3.14159265f - x;
     else if (x < -1.57079633f) x = -3.14159265f - x;
     return sin_core(x);
 }
 
+float sinf(float x) { return sin_reduced(reduce(x)); }
+
 float cosf(float x) { return sin_core(1.57079633f - fabsf(reduce(x))); }
 
-float tanf(float x) { return sinf(x) / cosf(x); }
+float tanf(float x)
+{
+    x = reduce(x);
+    return sin_reduced(x) / sin_core(1.57079633f - fabsf(x));
+}
 
 float exp2f(float x)
 {
