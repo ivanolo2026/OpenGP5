@@ -139,6 +139,7 @@ __attribute__((optimize("O2"))) static void play_block(int32_t *out, uint32_t t0
             xl[0][j] = (int16_t)x; xr[0][j] = (int16_t)(x >> 16);
             if (j) { xl[1][j - 1] = (int16_t)x; xr[1][j - 1] = (int16_t)(x >> 16); }
         }
+        const uint64_t chunk_step = (uint64_t)((int64_t)0x100000000LL + p_adj) * CHUNK;
         for (i = 0; i < GP5_BLOCK; i += CHUNK) {
             uint32_t f = (uint32_t)p_pos, p = f >> (32u - RS_PHASE_BITS), mu = (f >> (16u - RS_PHASE_BITS)) & 0xFFFFu, k;
             uint32_t c[RS_TAPS / 2];                 /* coefficient pairs, low half first */
@@ -157,8 +158,8 @@ __attribute__((optimize("O2"))) static void play_block(int32_t *out, uint32_t t0
                 int32_t l = 16384, r = 16384;
                 for (j = 0; j < RS_TAPS / 2; j++) { l = __nds32__kmada(l, c[j], pl[j]); r = __nds32__kmada(r, c[j], pr[j]); }
                 out[i + k] = (int32_t)((uint16_t)sat16(l >> 15) | (uint32_t)(uint16_t)sat16(r >> 15) << 16);
-                p_pos += (uint64_t)((int64_t)0x100000000LL + p_adj);
             }
+            p_pos += chunk_step;
         }
     }
     n = (uint32_t)(p_pos >> 32);
