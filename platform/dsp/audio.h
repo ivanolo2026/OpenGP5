@@ -376,10 +376,22 @@ static int audio_poll(void) {
             static int32_t g_now;                              /* the level applied (0 at start: muted) */
             int32_t d = g - g_now;
             if (d > LEVEL_GLIDE) d = LEVEL_GLIDE; else if (d < -LEVEL_GLIDE) d = -LEVEL_GLIDE;
-            for (int i = 0; i < 64; i++) {
-                int32_t gi = g_now + (d * (i + 1)) / 64;
-                outL[i] = (uint32_t)(int32_t)(((int64_t)bl[i] * gi) >> 16);
-                outR[i] = (uint32_t)(int32_t)(((int64_t)br[i] * gi) >> 16);
+            if (d == 0 && g_now == 65536) {
+                for (int i = 0; i < 64; i++) {
+                    outL[i] = (uint32_t)bl[i];
+                    outR[i] = (uint32_t)br[i];
+                }
+            } else if (d == 0 && g_now == 0) {
+                for (int i = 0; i < 64; i++) {
+                    outL[i] = 0;
+                    outR[i] = 0;
+                }
+            } else {
+                for (int i = 0; i < 64; i++) {
+                    int32_t gi = g_now + (d * (i + 1)) / 64;
+                    outL[i] = (uint32_t)(int32_t)(((int64_t)bl[i] * gi) >> 16);
+                    outR[i] = (uint32_t)(int32_t)(((int64_t)br[i] * gi) >> 16);
+                }
             }
             g_now += d;
         }
