@@ -12,7 +12,11 @@ static unsigned gp5__put_u(char *o, unsigned n, unsigned max, uint32_t v, unsign
     char t[12];
     unsigned k = 0;
     const char *dig = upper ? "0123456789ABCDEF" : "0123456789abcdef";
-    do { t[k++] = dig[v % base]; v /= base; } while (v);
+    if (base == 16u) {
+        do { t[k++] = dig[v & 15u]; v >>= 4; } while (v);
+    } else {
+        do { t[k++] = dig[v % 10u]; v /= 10u; } while (v);
+    }
     if (neg && pad == '0' && n + 1 < max) { o[n++] = '-'; neg = 0; if (width) width--; }
     if (neg) t[k++] = '-';
     while (k < width && n + 1 < max) { o[n++] = pad; width--; }
